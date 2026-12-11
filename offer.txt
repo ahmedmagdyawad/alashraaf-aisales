@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<title>LOADING</title>
+<!--
+  Bot offer page. Opens one unit's offer by its code: offer.html?unit=RV-NB02-502
+  It reads everything from index.html (same data, same offer design) and changes nothing there.
+  To undo: delete this file.
+-->
+<style id="botBase">
+  @page{size:794px 1122px;margin:0}
+  #src{position:absolute;left:-20000px;top:0;width:1200px;height:900px;border:0}
+  #msg{font:16px sans-serif;padding:24px}
+</style>
+</head>
+<body>
+<div id="msg">بيحمّل…</div>
+<div id="out"></div>
+<script>
+(async () => {
+  const msg = document.getElementById('msg');
+  const fail = (t, title) => { msg.textContent = t; document.title = title; window.__OFFER = title; };
+  const code = (new URLSearchParams(location.search).get('unit') || '').trim().toUpperCase();
+  if (!code) return fail('مفيش كود وحدة في الرابط', 'NO_CODE');
+
+  const f = document.createElement('iframe');
+  f.id = 'src'; f.src = 'index.html'; f.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(f);
+  await new Promise(r => { f.onload = r; });
+  const w = f.contentWindow, d = f.contentDocument;
+  for (let i = 0; i < 100 && !(w.DATA && w.offerHtml && w.onProj); i++) await new Promise(r => setTimeout(r, 100));
+  if (!(w.DATA && w.offerHtml && w.onProj)) return fail('الموقع ما حمّلش', 'SITE_ERROR');
+
+  let pi = -1, ti = -1, ui = -1;
+  w.DATA.calc.some((x, i) => x.types.some((t, j) => t.units.some((u, k) => {
+    if (String(u.code).toUpperCase() === code) { pi = i; ti = j; ui = k; return true; }
+    return false;
+  })));
+  if (pi < 0) return fail('الوحدة دي مش موجودة في المتاح', 'NOT_FOUND');
+
+  d.getElementById('cProj').value = pi; w.onProj();
+  d.getElementById('cType').value = ti; w.onType();
+  d.getElementById('cUnit').value = ui;
+  const html = w.offerHtml();
+
+  /* same styles as the site, then only what a print page needs */
+  d.querySelectorAll('style, link[rel="stylesheet"]').forEach(n => document.head.appendChild(n.cloneNode(true)));
+  const fix = document.createElement('style');
+  fix.textContent = 'html,body{margin:0!important;padding:0!important;background:#fff!important;overflow:visible!important}' +
+    '#out .pg{break-after:page;page-break-after:always}#out .pg:last-child{break-after:auto;page-break-after:auto}';
+  document.head.appendChild(fix);
+
+  document.getElementById('out').innerHTML = html;
+  msg.remove(); f.remove();
+  await document.fonts.ready;
+  await Promise.all([...document.querySelectorAll('#out img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+  document.title = 'READY ' + code;
+  window.__OFFER = 'READY';
+})().catch(e => { document.title = 'ERROR'; window.__OFFER = 'ERROR'; console.error(e); });
+</script>
+</body>
+</html>
